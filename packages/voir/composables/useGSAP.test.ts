@@ -1,5 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/all";
 import { effectScope } from "vue";
 
 const registeredConditions: Record<string, string>[] = [];
@@ -14,6 +15,7 @@ mock.module("../../shared/viewport", () => ({
 }));
 
 mock.module("../../gsap", () => ({
+    ScrollTrigger,
     gsap: {
         ...gsap,
         matchMedia: () => ({
