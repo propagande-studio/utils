@@ -16,6 +16,8 @@ export class Viewport {
     public isWindows: boolean = false;
     public breakpoints: { name: string; size: number; active: boolean }[] = [];
     public pointerMatchMedia: MediaQueryList | null = null;
+    private layoutHeightProbe?: HTMLDivElement;
+    private layoutHeight?: number;
     private updateFns: { fn: ViewportHandler; priority: number; noThrottle: boolean }[] = [];
 
     constructor() {
@@ -45,16 +47,24 @@ export class Viewport {
     }
 
     internalResize = () => {
+        const width = window.innerWidth;
+        const layoutHeight = this.layoutHeightProbe?.offsetHeight;
+        if (layoutHeight !== undefined && width === this.width && layoutHeight === this.layoutHeight) {
+            return false;
+        }
+        this.layoutHeight = layoutHeight;
+
+        const legacyMobileResize = layoutHeight === undefined && this.isMobile;
         let shouldUpdate = false;
 
         this.previousWidth = this.width;
         this.previousHeight = this.height;
 
-        this.width = window.innerWidth;
+        this.width = width;
         this.height = window.innerHeight;
 
         if (
-            this.isMobile &&
+            legacyMobileResize &&
             this.previousWidth === this.width &&
             this.previousHeight <= this.height &&
             Math.abs(this.height - this.previousHeight) < this.height * 0.15
@@ -65,7 +75,7 @@ export class Viewport {
             shouldUpdate = true;
         }
 
-        if (this.isMobile) {
+        if (legacyMobileResize) {
             // if in landscape mode
             if (this.width > this.height) {
                 this.height = window.innerHeight;
@@ -134,7 +144,8 @@ export class Viewport {
     };
 
     setProperties() {
-        if (this.isMobile) {
+        // With stable resize tracking, keep dynamic CSS units live through toolbar changes.
+        if (this.isMobile && !this.layoutHeightProbe) {
             const proxyEl = document.createElement("div");
             proxyEl.style.cssText = `position: fixed; top: 0;`;
             document.body.appendChild(proxyEl);
@@ -201,8 +212,20 @@ export class Viewport {
         }
     }
 
+    private onVisibilityChange = () => {
+        if (!document.hidden) this.onResize();
+    };
+
     start() {
         this.stop();
+        if (this.iOS && CSS.supports("height", "100lvh")) {
+            // The large viewport keeps its height when Safari's toolbars change innerHeight.
+            this.layoutHeightProbe = document.createElement("div");
+            this.layoutHeightProbe.style.cssText = "position: fixed; top: 0; left: 0; width: 0; height: 100lvh; visibility: hidden;";
+            document.body.appendChild(this.layoutHeightProbe);
+            document.addEventListener("visibilitychange", this.onVisibilityChange);
+        }
+
         window.addEventListener("resize", this.onResize, false);
         this.pointerMatchMedia!.addEventListener("change", this.onPointerChange);
         this.internalResize();
@@ -215,6 +238,12 @@ export class Viewport {
     stop() {
         window.removeEventListener("resize", this.onResize, false);
         this.pointerMatchMedia!.removeEventListener("change", this.onPointerChange);
+        if (this.layoutHeightProbe) {
+            document.removeEventListener("visibilitychange", this.onVisibilityChange);
+            this.layoutHeightProbe.remove();
+            this.layoutHeightProbe = undefined;
+            this.layoutHeight = undefined;
+        }
     }
 }
 
