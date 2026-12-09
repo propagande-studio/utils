@@ -46,10 +46,10 @@ export class Viewport {
         return height;
     }
 
-    internalResize = () => {
+    internalResize = (force = false) => {
         const width = window.innerWidth;
         const layoutHeight = this.layoutHeightProbe?.offsetHeight;
-        if (layoutHeight !== undefined && width === this.width && layoutHeight === this.layoutHeight) {
+        if (!force && layoutHeight !== undefined && width === this.width && layoutHeight === this.layoutHeight) {
             return false;
         }
         this.layoutHeight = layoutHeight;
@@ -102,7 +102,7 @@ export class Viewport {
     };
 
     forceResize() {
-        this.internalResize();
+        this.internalResize(true);
         this.updateNoThrottle();
         this.updateThrottled();
     }
